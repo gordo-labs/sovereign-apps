@@ -95,3 +95,24 @@ test('native TCP-forwarder preamble is fixed-width and application-neutral', () 
   assert.equal(matchesNativeTcpStreamPreamble(Uint8Array.of(1, 2, 3)), false);
   assert.equal(matchesNativeTcpStreamPreamble(NATIVE_TCP_STREAM_PREAMBLE.slice(1)), false);
 });
+
+test('a write that fails before the read ends is not an unhandled rejection', async () => {
+  const unhandled: unknown[] = [];
+  const record = (error: unknown) => unhandled.push(error);
+  process.on('unhandledRejection', record);
+  try {
+    await assert.rejects(
+      negotiateStreamHello(
+        {
+          write: () => Promise.reject(new Error('stream is closed')),
+          read: () => new Promise((resolve) => setTimeout(() => resolve(null), 20)),
+        },
+        { alpn: 'sovereign-apps/1' },
+      ),
+      /closed before stream hello/,
+    );
+    assert.deepEqual(unhandled, []);
+  } finally {
+    process.off('unhandledRejection', record);
+  }
+});

@@ -105,34 +105,29 @@ export async function negotiateStreamHello(
   const writePromise = io.write(
     framed ? encodeStreamHello(options.alpn) : encodeStreamHelloPayload(options.alpn),
   );
+  // The write can fail while the read is still pending. Handle that at once, or
+  // it counts as an unhandled rejection; the awaits below still report it.
+  writePromise.catch(() => undefined);
   const decoder = new FrameDecoder({
     maxFrameBytes: STREAM_HELLO_HEADER_BYTES + STREAM_HELLO_MAX_ALPN_BYTES,
   });
-  try {
-    let payload: Uint8Array | undefined;
-    while (!payload) {
-      const chunk = await withTimeout(io.read(), options.timeoutMs ?? STREAM_HELLO_TIMEOUT_MS);
-      if (chunk === null) throw new Error('Peer closed before stream hello');
-      if (!framed) {
-        payload = chunk;
-        break;
-      }
-      const frames = decoder.push(chunk);
-      if (frames.length > 1) throw new Error('Peer sent application data before stream hello');
-      if (frames.length === 1) payload = frames[0];
+  let payload: Uint8Array | undefined;
+  while (!payload) {
+    const chunk = await withTimeout(io.read(), options.timeoutMs ?? STREAM_HELLO_TIMEOUT_MS);
+    if (chunk === null) throw new Error('Peer closed before stream hello');
+    if (!framed) {
+      payload = chunk;
+      break;
     }
-    decoder.finish();
-    const hello = decodeStreamHello(payload);
-    if (hello.version !== STREAM_HELLO_VERSION || hello.alpn !== options.alpn)
-      throw new Error(
-        `Stream hello mismatch: expected ${options.alpn}, received ${hello.alpn} (v${hello.version})`,
-      );
-    await withTimeout(writePromise, options.timeoutMs ?? STREAM_HELLO_TIMEOUT_MS);
-  } catch (error) {
-    // Do not wait for a backpressured write after the read side has timed out
-    // or rejected; callers will close the stream. Attach a handler so a late
-    // native rejection cannot become an unhandled promise.
-    void writePromise.catch(() => undefined);
-    throw error;
+    const frames = decoder.push(chunk);
+    if (frames.length > 1) throw new Error('Peer sent application data before stream hello');
+    if (frames.length === 1) payload = frames[0];
   }
+  decoder.finish();
+  const hello = decodeStreamHello(payload);
+  if (hello.version !== STREAM_HELLO_VERSION || hello.alpn !== options.alpn)
+    throw new Error(
+      `Stream hello mismatch: expected ${options.alpn}, received ${hello.alpn} (v${hello.version})`,
+    );
+  await withTimeout(writePromise, options.timeoutMs ?? STREAM_HELLO_TIMEOUT_MS);
 }
