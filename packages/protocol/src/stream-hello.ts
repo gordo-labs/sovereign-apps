@@ -105,15 +105,19 @@ export async function negotiateStreamHello(
   const writePromise = io.write(
     framed ? encodeStreamHello(options.alpn) : encodeStreamHelloPayload(options.alpn),
   );
-  // The write can fail while the read is still pending. Handle that at once, or
-  // it counts as an unhandled rejection; the awaits below still report it.
-  writePromise.catch(() => undefined);
+  // A stream that is already closed may only report it through the write, so a
+  // failed write ends the negotiation instead of leaving the read to time out.
+  const writeFailed = new Promise<never>((_, reject) => writePromise.catch(reject));
+  writeFailed.catch(() => undefined);
   const decoder = new FrameDecoder({
     maxFrameBytes: STREAM_HELLO_HEADER_BYTES + STREAM_HELLO_MAX_ALPN_BYTES,
   });
   let payload: Uint8Array | undefined;
   while (!payload) {
-    const chunk = await withTimeout(io.read(), options.timeoutMs ?? STREAM_HELLO_TIMEOUT_MS);
+    const chunk = await withTimeout(
+      Promise.race([io.read(), writeFailed]),
+      options.timeoutMs ?? STREAM_HELLO_TIMEOUT_MS,
+    );
     if (chunk === null) throw new Error('Peer closed before stream hello');
     if (!framed) {
       payload = chunk;

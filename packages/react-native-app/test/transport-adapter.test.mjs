@@ -252,3 +252,34 @@ test('start replaces a native endpoint left over from a JavaScript reload', asyn
   await new ReactNativeIrohEndpoint({ bridge }).start({ signal: new AbortController().signal });
   assert.deepEqual(calls, ['stop', 'start']);
 });
+
+test('a stream that opens already closed fails at once and is opened again', async () => {
+  const bridge = fakeBridge();
+  const working = bridge.openTargetSession;
+  let opened = 0;
+  bridge.openTargetSession = async (options) => {
+    const session = await working(options);
+    const openStream = session.openStream.bind(session);
+    session.openStream = async () => {
+      const connection = await openStream();
+      if (opened++ > 0) return connection;
+      // A closing session: no close event, only the write reports it.
+      return {
+        ...connection,
+        send: async () => {
+          throw new Error('Iroh stream is closed');
+        },
+        onMessage: () => () => undefined,
+        onClose: () => () => undefined,
+      };
+    };
+    return session;
+  };
+  const endpoint = new ReactNativeIrohEndpoint({ bridge });
+  await endpoint.start({ signal: new AbortController().signal });
+  const session = await endpoint.connect({ id: 'peer', kind: 'iroh', address: '203.0.113.2:4433' });
+  const startedAt = Date.now();
+  await assert.rejects(session.openStream(), /stream is closed/);
+  assert.ok(Date.now() - startedAt < 1_000);
+  assert.ok(await session.openStream());
+});

@@ -84,6 +84,7 @@ export function createBridgeEmulator() {
         return () => handlers.message.delete(handler);
       },
       onClose: (handler) => {
+        if (closed) queueMicrotask(handler);
         handlers.close.add(handler);
         return () => handlers.close.delete(handler);
       },
