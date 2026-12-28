@@ -6,6 +6,7 @@ import type {
 } from '@sovereign-apps/module-kernel';
 import {
   DEFAULT_ALPN as PROTOCOL_DEFAULT_ALPN,
+  IROH_TRANSPORT_ALPN,
   NATIVE_TCP_STREAM_PREAMBLE,
   negotiateStreamHello,
 } from '@sovereign-apps/protocol';
@@ -19,7 +20,11 @@ import { getIrohBridge, bridgeDiagnostics } from './iroh-bridge.js';
 
 export const RN_IROH_MODULE_ID = 'transport.iroh.react-native';
 export const RN_IROH_VERSION = '0.2.0+';
+/** Application protocol checked by the stream hello, not the QUIC ALPN. */
 export const DEFAULT_ALPN = PROTOCOL_DEFAULT_ALPN;
+/** A dial that may need the relay includes connecting to it first. */
+export const RELAY_DIAL_TIMEOUT_MS = 15_000;
+export const DIRECT_DIAL_TIMEOUT_MS = 4_500;
 export const MAX_FRAME_BYTES = 2 * 1024 * 1024;
 
 export type ReactNativeTransportState =
@@ -211,6 +216,12 @@ export function normalizeCandidates(
   };
 }
 
+function dialTimeoutFor(target: CandidateAddress['target']): number {
+  return target.kind === 'endpoint-ticket' || target.relayUrl
+    ? RELAY_DIAL_TIMEOUT_MS
+    : DIRECT_DIAL_TIMEOUT_MS;
+}
+
 function raceAbort<T>(
   promise: Promise<T>,
   signal: AbortSignal | undefined,
@@ -268,7 +279,8 @@ class NativeFramedStream implements FramedStream {
           read: () => stream.readRaw(),
           write: (data) => connection.send(data),
         },
-        { alpn },
+        // The bridge prefixes and strips every message itself.
+        { alpn, framing: 'message' },
       );
       return stream;
     } catch (error) {
@@ -286,11 +298,22 @@ class NativeFramedStream implements FramedStream {
   async read(options: { signal?: AbortSignal } = {}): Promise<Uint8Array | null> {
     if (this.frames.length) return this.frames.shift()!;
     if (this.closed) return null;
-    return raceAbort(
-      new Promise<Uint8Array | null>((resolve) => this.waiters.push(resolve)),
-      options.signal,
-      30_000,
-    );
+    const { signal } = options;
+    if (signal?.aborted) throw new ReactNativeTransportError('CANCELLED', 'Operation cancelled');
+    // No timeout: a quiet stream is healthy, and its end resolves with null.
+    return new Promise<Uint8Array | null>((resolve, reject) => {
+      const waiter = (value: Uint8Array | null) => {
+        signal?.removeEventListener('abort', abort);
+        resolve(value);
+      };
+      const abort = () => {
+        // Drop the waiter, or it would swallow the next frame.
+        this.waiters = this.waiters.filter((item) => item !== waiter);
+        reject(new ReactNativeTransportError('CANCELLED', 'Operation cancelled'));
+      };
+      signal?.addEventListener('abort', abort, { once: true });
+      this.waiters.push(waiter);
+    });
   }
 
   async write(frame: Uint8Array, options: { signal?: AbortSignal } = {}): Promise<void> {
@@ -365,7 +388,10 @@ export class ReactNativeIrohEndpoint implements TransportEndpoint {
       throw new ReactNativeTransportError('STARTING', 'Endpoint is already starting');
     this.state = 'starting';
     try {
-      await raceAbort(this.bridge.start({ alpns: [DEFAULT_ALPN] }), context.signal, 15_000);
+      // The native endpoint outlives a JavaScript reload and keeps sessions whose
+      // control stream belongs to the old context. This class owns the bridge.
+      if (await this.bridge.isRunning()) await this.bridge.stop();
+      await raceAbort(this.bridge.start({ alpns: [IROH_TRANSPORT_ALPN] }), context.signal, 15_000);
       this.state = 'ready';
     } catch (error) {
       this.state = 'failed';
@@ -414,13 +440,14 @@ export class ReactNativeIrohEndpoint implements TransportEndpoint {
       ...this.configured.filter((item) => item.id === candidate.id && item !== candidate),
     ];
     const normalized = normalizeCandidates(compatibleCandidates);
+    const timeoutMs = options.timeoutMs ?? dialTimeoutFor(normalized.target);
     const call = this.bridge.openTargetSession({
       target: normalized.target,
-      alpn: DEFAULT_ALPN,
-      timeoutMs: options.timeoutMs ?? 4_500,
+      alpn: IROH_TRANSPORT_ALPN,
+      timeoutMs,
     });
     try {
-      const session = await raceAbort(call, options.signal, options.timeoutMs ?? 4_500);
+      const session = await raceAbort(call, options.signal, timeoutMs);
       return new NativeTransportSession(candidate, session);
     } catch (error) {
       throw new ReactNativeTransportError('DIAL_FAILED', 'Iroh dial failed', { cause: error });
@@ -432,7 +459,10 @@ export class ReactNativeIrohEndpoint implements TransportEndpoint {
    * completed the application pairing/grant flow. Bridge 0.2 remains usable
    * for framed messaging but intentionally cannot start this optional module.
    */
-  async startTcpForwarder(candidate: TransportCandidate): Promise<IrohTcpForwarder> {
+  async startTcpForwarder(
+    candidate: TransportCandidate,
+    options: { listenPort?: number } = {},
+  ): Promise<IrohTcpForwarder> {
     if (this.state !== 'ready')
       throw new ReactNativeTransportError('NOT_READY', 'Start the endpoint before forwarding');
     const startForwarder = this.bridge.startTcpForwarder;
@@ -447,10 +477,11 @@ export class ReactNativeIrohEndpoint implements TransportEndpoint {
     ]);
     const forwarder = await startForwarder({
       target: normalized.target,
-      alpn: DEFAULT_ALPN,
-      listenPort: 0,
+      alpn: IROH_TRANSPORT_ALPN,
+      listenPort: options.listenPort ?? 0,
       preamble: NATIVE_TCP_STREAM_PREAMBLE,
     });
+    for (const known of this.forwarders) if (known.isStopped()) this.forwarders.delete(known);
     this.forwarders.add(forwarder);
     return forwarder;
   }

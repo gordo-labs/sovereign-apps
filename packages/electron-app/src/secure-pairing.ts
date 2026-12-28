@@ -29,6 +29,8 @@ export class DesktopPairingAuthority {
     bootstrap?: string;
     allowedCapabilities?: PairingCapabilities;
   }): { envelope: SecurePairingQrEnvelope; text: string } {
+    for (const [ref, { envelope }] of this.pending)
+      if (Date.parse(envelope.expiresAt) <= Date.now()) this.pending.delete(ref);
     const session = this.sessions.create();
     const envelope = buildPairingQrEnvelope({
       protocol: 'sovereign-apps/1',

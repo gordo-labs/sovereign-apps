@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { encodeStreamHello } from '../../protocol/dist/index.js';
+import { encodeStreamHelloPayload } from '../../protocol/dist/index.js';
 import {
   normalizeCandidate,
   normalizeCandidates,
@@ -15,10 +15,12 @@ const fakeConnection = (responseAlpn = null) => {
   return {
     send: async (data) => {
       if (!data.length) throw new Error('empty');
-      // The fake peer mirrors the application hello; real peers validate the
-      // same framed version/domain before exposing application messages.
-      if (data.length >= 9 && data[4] === 0x53 && data[5] === 0x41 && data[6] === 0x48) {
-        const response = responseAlpn ? encodeStreamHello(responseAlpn) : new Uint8Array(data);
+      // The bridge delivers messages without their length prefix, so the hello
+      // starts with its magic bytes ("SAH1").
+      if (data[0] === 0x53 && data[1] === 0x41 && data[2] === 0x48 && data[3] === 0x31) {
+        const response = responseAlpn
+          ? encodeStreamHelloPayload(responseAlpn)
+          : new Uint8Array(data);
         for (const fn of messages) fn(response);
       }
     },
@@ -48,7 +50,7 @@ function fakeBridge(responseAlpn = null) {
     nodeId: () => 'local-z32',
     start: async () => {},
     stop: async () => {},
-    isRunning: () => true,
+    isRunning: () => false,
     connect: async () => connection,
     connectTarget: async () => connection,
     openSession: async () => session,
@@ -151,8 +153,8 @@ test('connect passes all configured paths to the bridge in one typed dial', asyn
       directAddresses: ['192.168.1.10:42424'],
       relayUrl: 'https://relay.example',
     },
-    alpn: 'sovereign-apps/1',
-    timeoutMs: 4_500,
+    alpn: 'iroh-http/2-duplex',
+    timeoutMs: 15_000,
   });
 });
 
@@ -208,7 +210,7 @@ test('bridge 0.3 TCP forwarder uses the paired peer target, shared ALPN and neut
       nodeId: 'peer',
       relayUrl: 'https://relay.example',
     },
-    alpn: 'sovereign-apps/1',
+    alpn: 'iroh-http/2-duplex',
     listenPort: 0,
     preamble: NATIVE_TCP_STREAM_PREAMBLE,
   });
@@ -225,4 +227,28 @@ test('bridge 0.2 keeps framed pairing available but reports TCP forwarding as un
     /requires @gordo-labs\/react-native-iroh 0.3/,
   );
   await endpoint.stop();
+});
+
+test('an aborted read does not swallow the next frame', async () => {
+  const bridge = fakeBridge();
+  const endpoint = new ReactNativeIrohEndpoint({ bridge });
+  await endpoint.start({ signal: new AbortController().signal });
+  const session = await endpoint.connect({ id: 'peer', kind: 'iroh', address: '203.0.113.2:4433' });
+  const stream = await session.openStream();
+  const controller = new AbortController();
+  const aborted = stream.read({ signal: controller.signal });
+  controller.abort();
+  await assert.rejects(aborted, /cancelled/);
+  bridge.connection.emit(Uint8Array.of(7));
+  assert.deepEqual(await stream.read(), Uint8Array.of(7));
+});
+
+test('start replaces a native endpoint left over from a JavaScript reload', async () => {
+  const calls = [];
+  const bridge = fakeBridge();
+  bridge.isRunning = () => true;
+  bridge.stop = async () => void calls.push('stop');
+  bridge.start = async () => void calls.push('start');
+  await new ReactNativeIrohEndpoint({ bridge }).start({ signal: new AbortController().signal });
+  assert.deepEqual(calls, ['stop', 'start']);
 });

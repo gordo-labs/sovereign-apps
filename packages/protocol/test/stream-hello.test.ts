@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   decodeStreamHello,
   encodeStreamHello,
+  encodeStreamHelloPayload,
   matchesNativeTcpStreamPreamble,
   NATIVE_TCP_STREAM_PREAMBLE,
   negotiateStreamHello,
@@ -49,6 +50,20 @@ test('stream hello rejects an ALPN mismatch before application data is exposed',
   assert.equal(results[1]?.status, 'rejected');
   assert.match(String((results[0] as PromiseRejectedResult).reason), /mismatch/);
   assert.match(String((results[1] as PromiseRejectedResult).reason), /mismatch/);
+});
+
+test('stream hello has no second length prefix on a message transport', async () => {
+  const [a, b] = queuePair();
+  const written: Uint8Array[] = [];
+  const recording = {
+    read: a.read,
+    write: (data: Uint8Array) => (written.push(data), a.write(data)),
+  };
+  await Promise.all([
+    negotiateStreamHello(recording, { alpn: 'sovereign-apps/1', framing: 'message' }),
+    negotiateStreamHello(b, { alpn: 'sovereign-apps/1', framing: 'message' }),
+  ]);
+  assert.deepEqual(written, [encodeStreamHelloPayload('sovereign-apps/1')]);
 });
 
 test('stream hello validates its magic, version and bounded domain', () => {

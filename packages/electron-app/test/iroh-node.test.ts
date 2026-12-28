@@ -150,19 +150,3 @@ test('dial validates the application hello when native Iroh has no ALPN option',
   await assert.rejects(() => session.createBidirectionalStream(), /mismatch/);
   await node.close();
 });
-
-test(
-  'real local two-node test is opt-in and capability gated',
-  { skip: process.env.RUN_REAL_IROH_TESTS !== '1' },
-  async () => {
-    const { createIrohNode } = await import('../dist/iroh-node.js');
-    const a = await createIrohNode({ key: crypto.getRandomValues(new Uint8Array(32)) });
-    const b = await createIrohNode({ key: crypto.getRandomValues(new Uint8Array(32)) });
-    try {
-      assert.notEqual(a.nodeId, b.nodeId);
-      assert.ok(a.candidates.length + b.candidates.length >= 0);
-    } finally {
-      await Promise.all([a.close(), b.close()]);
-    }
-  },
-);

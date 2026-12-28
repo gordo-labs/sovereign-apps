@@ -15,6 +15,13 @@ export type Alpn = string;
 /** Version negotiated on the Iroh stream. Never silently decode another version. */
 export const WIRE_VERSION = 1 as const;
 export const WIRE_ALPN = 'sovereign-apps/1' as const;
+/**
+ * ALPN of the QUIC connection itself. The desktop native module only accepts
+ * its own fixed values, so every dialer must use this one. The application
+ * domain (`WIRE_ALPN`) is negotiated afterwards by the stream hello; never pass
+ * it to a native dial.
+ */
+export const IROH_TRANSPORT_ALPN = 'iroh-http/2-duplex' as const;
 export const MAX_ID_BYTES = 128;
 export const MAX_CORRELATION_ID_BYTES = 128;
 export const MAX_MESSAGE_TYPE_BYTES = 64;
@@ -72,5 +79,5 @@ export type WireClose = {
 /** Transport status reported by a peer endpoint. */
 export type TransportStatus = 'connecting' | 'connected' | 'disconnected' | 'error';
 
-/** Default ALPN used by the sovereign-apps protocol. */
+/** Default application protocol, checked by the stream hello. Not a QUIC ALPN. */
 export const DEFAULT_ALPN = WIRE_ALPN;

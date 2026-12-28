@@ -6,9 +6,6 @@
  *   - Fingerprint for side-channel verification
  *   - Connection status (peers, handshake progress, paired devices)
  *   - Paired peer list
- *
- * This is the screen Gordo wants: "que el desktop tenga una screen de QR
- * para establecer conexion via wifi inicial"
  */
 
 import type { PairingQrPayload, SecurePairingQrEnvelope } from '@sovereign-apps/protocol';
@@ -125,7 +122,7 @@ export async function buildPairingHtml(params: {
   <div class="node-id">Node: <span id="nodeIdDisplay">${escapeHtml(params.nodeId.slice(0, 16))}</span>…</div>
 </div>
 
-<div class="qr-section">
+<div class="qr-section" id="qrSection">
   ${qrHtml}
 </div>
 
@@ -257,6 +254,8 @@ export type PairingUiHandle = {
   onPaired(hubId: string, capabilities: string[]): void;
   onLanDiscovered(hubId: string, nodeId: string): void;
   appendLog(text: string): void;
+  /** Replace the displayed QR; earlier ones stay valid until they expire. */
+  updateQr(payload: PairingQrPayload | SecurePairingQrEnvelope): Promise<void>;
 };
 
 /** Create an Electron BrowserWindow with the pairing UI. Returns a handle for IPC. */
@@ -305,7 +304,18 @@ export async function createPairingWindow(params: {
         `window.pairingUI?.onLanDiscovered(${JSON.stringify(hubId)}, ${JSON.stringify(nodeId)})`,
       );
     },
+    async updateQr(payload) {
+      const text = JSON.stringify(payload);
+      const html = qrCodeToHtml(await generateQrCode(text), 'Scan to pair');
+      if (win.isDestroyed()) return;
+      await win.webContents.executeJavaScript(
+        `document.getElementById('qrSection').innerHTML = ${JSON.stringify(html)};
+         document.getElementById('pairing-json').textContent = ${JSON.stringify(text)};
+         undefined;`,
+      );
+    },
     appendLog(text: string) {
+      if (win.isDestroyed()) return;
       win.webContents.executeJavaScript(`window.pairingUI?.appendLog(${JSON.stringify(text)})`);
     },
   };

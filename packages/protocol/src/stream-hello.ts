@@ -28,14 +28,23 @@ function assertAlpn(alpn: string): Uint8Array {
   return encoded;
 }
 
-export function encodeStreamHello(alpn: string): Uint8Array {
+/** Hello bytes without a length prefix, for transports that frame each message. */
+export function encodeStreamHelloPayload(alpn: string): Uint8Array {
   const domain = assertAlpn(alpn);
   const payload = new Uint8Array(STREAM_HELLO_HEADER_BYTES + domain.byteLength);
   payload.set(STREAM_HELLO_MAGIC, 0);
   payload[4] = STREAM_HELLO_VERSION;
   new DataView(payload.buffer).setUint16(5, domain.byteLength, false);
   payload.set(domain, STREAM_HELLO_HEADER_BYTES);
-  return encodeFrame(payload, STREAM_HELLO_HEADER_BYTES + STREAM_HELLO_MAX_ALPN_BYTES);
+  return payload;
+}
+
+/** Length-prefixed hello, for raw byte streams. */
+export function encodeStreamHello(alpn: string): Uint8Array {
+  return encodeFrame(
+    encodeStreamHelloPayload(alpn),
+    STREAM_HELLO_HEADER_BYTES + STREAM_HELLO_MAX_ALPN_BYTES,
+  );
 }
 
 export function decodeStreamHello(payload: Uint8Array): StreamHello {
@@ -79,16 +88,23 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
  * no configurable ALPN. Both peers send first, then validate the framed hello
  * before exposing application bytes. Extra frames before negotiation are
  * rejected instead of being silently interpreted under the wrong protocol.
+ *
+ * `framing` describes the I/O: `stream` reads and writes raw bytes, so the hello
+ * carries its own length prefix; `message` is for a transport that already
+ * prefixes and strips every message, where a second prefix would break the peer.
  */
 export async function negotiateStreamHello(
   io: StreamHelloIo,
-  options: { alpn: string; timeoutMs?: number },
+  options: { alpn: string; timeoutMs?: number; framing?: 'stream' | 'message' },
 ): Promise<void> {
   assertAlpn(options.alpn);
   // Start the write without waiting for its backpressure promise. QUIC stream
   // implementations may only resolve a write once the peer reads; both sides
   // must therefore be able to enter the read phase concurrently.
-  const writePromise = io.write(encodeStreamHello(options.alpn));
+  const framed = options.framing !== 'message';
+  const writePromise = io.write(
+    framed ? encodeStreamHello(options.alpn) : encodeStreamHelloPayload(options.alpn),
+  );
   const decoder = new FrameDecoder({
     maxFrameBytes: STREAM_HELLO_HEADER_BYTES + STREAM_HELLO_MAX_ALPN_BYTES,
   });
@@ -97,6 +113,10 @@ export async function negotiateStreamHello(
     while (!payload) {
       const chunk = await withTimeout(io.read(), options.timeoutMs ?? STREAM_HELLO_TIMEOUT_MS);
       if (chunk === null) throw new Error('Peer closed before stream hello');
+      if (!framed) {
+        payload = chunk;
+        break;
+      }
       const frames = decoder.push(chunk);
       if (frames.length > 1) throw new Error('Peer sent application data before stream hello');
       if (frames.length === 1) payload = frames[0];

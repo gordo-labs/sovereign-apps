@@ -14,12 +14,15 @@ import {
   StyleSheet,
   ScrollView,
   Linking,
+  AppState,
 } from 'react-native';
 import {
   startSovereignPeer,
   getMessageLog,
   getNodeId,
-  getTransportEndpoint,
+  forwardSovereignService,
+  onSovereignPeerState,
+  reconnectSovereignPeer,
   stopSovereignPeer,
 } from './index.js';
 import { MobilePairingClient, type PairingEvent } from './hub-pairing.js';
@@ -27,8 +30,21 @@ import { PairingQrCamera } from './PairingQrCamera.js';
 
 const PAIRING_INPUT_PLACEHOLDER = 'Paste a pairing link or QR JSON for testing';
 
+/** The app owns this check: it must reach the desktop example service. */
+async function probeDesktopService(port: number): Promise<boolean> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5_000);
+  try {
+    const response = await fetch(`http://127.0.0.1:${port}/health`, { signal: controller.signal });
+    return response.ok && ((await response.json()) as { status?: unknown }).status === 'ok';
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function App(): React.JSX.Element {
   const [paired, setPaired] = useState(false);
+  const [connectionState, setConnectionState] = useState<string>('idle');
   const [transportReady, setTransportReady] = useState(false);
   const [tcpForwarderStatus, setTcpForwarderStatus] = useState<string | null>(null);
   const [nodeId, setNodeId] = useState<string | null>(null);
@@ -60,6 +76,21 @@ export function App(): React.JSX.Element {
     return () => {
       client.reset();
       void stopSovereignPeer();
+    };
+  }, []);
+
+  // Show connection changes, and retry as soon as the app is in use again.
+  useEffect(() => {
+    const unsubscribe = onSovereignPeerState((state, detail) => {
+      setConnectionState(state);
+      setPairingLog((prev) => [...prev, `[${state}] ${detail ?? ''}`]);
+    });
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void reconnectSovereignPeer();
+    });
+    return () => {
+      unsubscribe();
+      subscription.remove();
     };
   }, []);
 
@@ -143,17 +174,7 @@ export function App(): React.JSX.Element {
         '[paired] Iroh channel authenticated and one-use pairing grant accepted',
       ]);
       try {
-        const endpoint = getTransportEndpoint();
-        if (!endpoint) throw new Error('Iroh endpoint is not available');
-        const forwarder = await endpoint.startTcpForwarder(candidate);
-        setTcpForwarderStatus(
-          `Connected to desktop example service on local port ${forwarder.port}`,
-        );
-        const response = await fetch(`http://127.0.0.1:${forwarder.port}/health`);
-        if (!response.ok)
-          throw new Error(`Desktop example service returned HTTP ${response.status}`);
-        const health = (await response.json()) as { status?: unknown };
-        if (health.status !== 'ok') throw new Error('Desktop example service health check failed');
+        await forwardSovereignService({ probe: probeDesktopService });
         setTcpForwarderStatus(
           'Secure Iroh TCP forwarder verified against the desktop example service',
         );
@@ -244,6 +265,11 @@ export function App(): React.JSX.Element {
           <Text style={styles.status}>
             Pairing grant accepted for {pairingHubId ?? 'desktop peer'}
           </Text>
+          <Text style={styles.hint}>Connection: {connectionState}</Text>
+          {tcpForwarderStatus && <Text style={styles.hint}>{tcpForwarderStatus}</Text>}
+          {(connectionState === 'disconnected' || connectionState === 'reconnecting') && (
+            <Button title="Reconnect now" onPress={() => void reconnectSovereignPeer()} />
+          )}
         </View>
       )}
 

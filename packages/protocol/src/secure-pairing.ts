@@ -257,6 +257,10 @@ export class PairingSessionStore {
     private readonly maxConcurrent = 20,
   ) {}
   create(ttlMs = 120_000): PairingSession {
+    // Expired references can never be consumed; keeping them would exhaust the
+    // concurrency limit on a desktop that renews its QR.
+    for (const [ref, session] of this.sessions)
+      if (session.expiresAt <= Date.now()) this.sessions.delete(ref);
     if (this.sessions.size >= this.maxConcurrent)
       throw new Error('Pairing concurrency limit reached');
     if (!Number.isFinite(ttlMs) || ttlMs < 5_000 || ttlMs > 300_000)
@@ -359,6 +363,13 @@ export class PairingGrantStore {
       !grant.revokedAt &&
       grant.accessToken === accessToken &&
       Date.parse(grant.expiresAt) > now,
+    );
+  }
+  /** Whether an authenticated transport peer holds a grant it may resume. */
+  hasActivePeer(nodeId: string, now = Date.now()): boolean {
+    return [...this.grants.values()].some(
+      (grant) =>
+        grant.nodeId === nodeId && !grant.revokedAt && Date.parse(grant.refreshExpiresAt) > now,
     );
   }
   list(): PairingGrant[] {

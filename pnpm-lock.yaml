@@ -136,8 +136,8 @@ importers:
   packages/electron-app:
     dependencies:
       '@momics/iroh-http-node':
-        specifier: ^0.6.1
-        version: 0.6.1
+        specifier: ^0.8.0
+        version: 0.8.0
       '@sovereign-apps/module-kernel':
         specifier: workspace:*
         version: link:../module-kernel
@@ -155,20 +155,20 @@ importers:
         version: 1.5.4
     optionalDependencies:
       '@momics/iroh-http-node-darwin-arm64':
-        specifier: 0.6.1
-        version: 0.6.1
+        specifier: 0.8.0
+        version: 0.8.0
       '@momics/iroh-http-node-darwin-x64':
-        specifier: 0.6.1
-        version: 0.6.1
+        specifier: 0.8.0
+        version: 0.8.0
       '@momics/iroh-http-node-linux-arm64-gnu':
-        specifier: 0.6.1
-        version: 0.6.1
+        specifier: 0.8.0
+        version: 0.8.0
       '@momics/iroh-http-node-linux-x64-gnu':
-        specifier: 0.6.1
-        version: 0.6.1
+        specifier: 0.8.0
+        version: 0.8.0
       '@momics/iroh-http-node-win32-x64-msvc':
-        specifier: 0.6.1
-        version: 0.6.1
+        specifier: 0.8.0
+        version: 0.8.0
     devDependencies:
       electron:
         specifier: ^34
@@ -1890,58 +1890,57 @@ packages:
       }
     engines: { node: '>= 10.0.0' }
 
-  '@momics/iroh-http-node-darwin-arm64@0.6.1':
+  '@momics/iroh-http-node-darwin-arm64@0.8.0':
     resolution:
       {
-        integrity: sha512-/dLCh5vlNHsiosx3juAdURfOYETfgPaShPOrKQIaRdf9icHsnyBkuFYE7YAhUqw863qDIaEJH9fdtrRL+KIYkw==,
+        integrity: sha512-8HwVnqTyTQgG/GEp2+H2iK5OeNmQq5oebCbQuj7yQweTf7FErxHYvNnGAotQgkrGi8xEV2IIT+K92+TWwf4Ifw==,
       }
     cpu: [arm64]
     os: [darwin]
 
-  '@momics/iroh-http-node-darwin-x64@0.6.1':
+  '@momics/iroh-http-node-darwin-x64@0.8.0':
     resolution:
       {
-        integrity: sha512-F+l2U4oGsZ5hNSe41I+1UERFqzVg8sMJtky8SnpXALp2XNyJV3L4OlekZNAefJykyTqTrYaq89Ot3kH7///F+g==,
+        integrity: sha512-h9/7/SPQx8mMEwl6t2MWlNK3nXZo4OYwCsDQZ8BKuEHyJBEzUnPelMK6jeJKHnKootu8egRpXAXi8/pt2cw+CQ==,
       }
     cpu: [x64]
     os: [darwin]
 
-  '@momics/iroh-http-node-linux-arm64-gnu@0.6.1':
+  '@momics/iroh-http-node-linux-arm64-gnu@0.8.0':
     resolution:
       {
-        integrity: sha512-OVm2aK75i6xWd0FYtW2GIOzK129Nn8MF0hLPnbXHQq8pRijEGQYAEpzgJiVNV6d9l21mhiyT+yusoMoF6tDJJQ==,
+        integrity: sha512-tUoe7EVoJKwRhqR2qYdLWwolpB6Y5Yl/PWklxTc09jaTtJ7KPgEXvpMIOza7v6o2Ysg9eHsF1xTteHslhbs0+Q==,
       }
     cpu: [arm64]
     os: [linux]
 
-  '@momics/iroh-http-node-linux-x64-gnu@0.6.1':
+  '@momics/iroh-http-node-linux-x64-gnu@0.8.0':
     resolution:
       {
-        integrity: sha512-9/GV43x/UX1rOcp83ykLoXzSj0gHvaehzn3SS2RCJBsxE0GLvJivU3e9Rh2kGtRXTEkWvA3UL1za7kKahjeMVQ==,
+        integrity: sha512-ft28cK3RMfUbtOjPUJxobWoToiMZZrtbPvOEGOhPSFBDW9OlAmiuV1ZQUhVR2V8mAYXIlzRMxCpnA+2uAPda8Q==,
       }
     cpu: [x64]
     os: [linux]
 
-  '@momics/iroh-http-node-win32-x64-msvc@0.6.1':
+  '@momics/iroh-http-node-win32-x64-msvc@0.8.0':
     resolution:
       {
-        integrity: sha512-Sgf9MLBshYzqxIjJpcrG/n3XupJ+PRSieUAmF2JF0U+ECEWbzJNsmcvGOkDySS3rKZRKoXcMXKjoYo00WOrdxA==,
+        integrity: sha512-9d1O7U2Mfq3UrgKOLblTKpHzzaKlSYLMDwwL1oWtPQDT5qtcJaCOroDoH7GTDYasTF3LSZ+ww2MSsf2e0dscnQ==,
       }
     cpu: [x64]
     os: [win32]
 
-  '@momics/iroh-http-node@0.6.1':
+  '@momics/iroh-http-node@0.8.0':
     resolution:
       {
-        integrity: sha512-8Sq3oiDNOybT1kru4oMjjPnyhEstVaKCx0fwPC56fqPA0wpCzbjVQYHAgu9hjnUROL/mHogTX4wDEGrLLpCrhw==,
+        integrity: sha512-EucmYX1fBcVYIWBF5g8yJpbbUT/HbUMCArDiwgky1IWXOKH7D6yqZHkgxP9cbLT5rWSmjNIyErYy2bKyfdaMug==,
       }
-    cpu: [x64, arm64]
     os: [darwin, linux, win32]
 
-  '@momics/iroh-http-shared@0.6.1':
+  '@momics/iroh-http-shared@0.8.0':
     resolution:
       {
-        integrity: sha512-6igZEnCS7k1xAWmukZZdyg9zMt80QZzAGTvQ5KGLuIuZAWUubYRwYcmjX3TKIxJ/SCyEVXOLEF6oeAum2avgmw==,
+        integrity: sha512-PPlBz5+5+8D3JhT8FwMs4qcrIsntsgFytW3M+k9azdBhjgr37vYhtkYJuXRNtqOrYMLOwqjE1iWM5TAgu+avSg==,
       }
 
   '@next/env@15.5.22':
@@ -9680,32 +9679,32 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@momics/iroh-http-node-darwin-arm64@0.6.1':
+  '@momics/iroh-http-node-darwin-arm64@0.8.0':
     optional: true
 
-  '@momics/iroh-http-node-darwin-x64@0.6.1':
+  '@momics/iroh-http-node-darwin-x64@0.8.0':
     optional: true
 
-  '@momics/iroh-http-node-linux-arm64-gnu@0.6.1':
+  '@momics/iroh-http-node-linux-arm64-gnu@0.8.0':
     optional: true
 
-  '@momics/iroh-http-node-linux-x64-gnu@0.6.1':
+  '@momics/iroh-http-node-linux-x64-gnu@0.8.0':
     optional: true
 
-  '@momics/iroh-http-node-win32-x64-msvc@0.6.1':
+  '@momics/iroh-http-node-win32-x64-msvc@0.8.0':
     optional: true
 
-  '@momics/iroh-http-node@0.6.1':
+  '@momics/iroh-http-node@0.8.0':
     dependencies:
-      '@momics/iroh-http-shared': 0.6.1
+      '@momics/iroh-http-shared': 0.8.0
     optionalDependencies:
-      '@momics/iroh-http-node-darwin-arm64': 0.6.1
-      '@momics/iroh-http-node-darwin-x64': 0.6.1
-      '@momics/iroh-http-node-linux-arm64-gnu': 0.6.1
-      '@momics/iroh-http-node-linux-x64-gnu': 0.6.1
-      '@momics/iroh-http-node-win32-x64-msvc': 0.6.1
+      '@momics/iroh-http-node-darwin-arm64': 0.8.0
+      '@momics/iroh-http-node-darwin-x64': 0.8.0
+      '@momics/iroh-http-node-linux-arm64-gnu': 0.8.0
+      '@momics/iroh-http-node-linux-x64-gnu': 0.8.0
+      '@momics/iroh-http-node-win32-x64-msvc': 0.8.0
 
-  '@momics/iroh-http-shared@0.6.1': {}
+  '@momics/iroh-http-shared@0.8.0': {}
 
   '@next/env@15.5.22': {}
 

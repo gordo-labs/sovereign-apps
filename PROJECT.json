@@ -38,7 +38,7 @@
     "create-sovereign-app": "tools/create-sovereign-app — selectable module manifest generator"
   },
   "dependencies": {
-    "@momics/iroh-http-node": "^0.6.1 (Electron native module)",
+    "@momics/iroh-http-node": "^0.8.0 (Electron native module)",
     "@gordo-labs/react-native-iroh": "0.2.0 on npm; mobile host pins public 0.3.0 source as a submodule"
   },
   "protocol": {
