@@ -43,7 +43,10 @@ pnpm build
 ## Protocol
 
 - **Transport:** Electron is the Iroh responder; `@gordo-labs/react-native-iroh` is the mobile outbound dialer
-- **ALPN:** `sovereign-apps/1`
+- **QUIC ALPN:** `iroh-http/2-duplex` (`IROH_TRANSPORT_ALPN`), fixed by the desktop native module; the mobile dialer must use it
+- **Application protocol:** `sovereign-apps/1`, checked by the stream hello, not by QUIC
+- **Streams:** the mobile dialer opens every stream; the desktop only accepts them
+- **Node IDs:** z-base-32 everywhere; `electron-app/src/node-id.ts` converts the desktop module's base32
 - **Framing:** 4-byte big-endian length prefix + JSON payload (max 2 MB)
 - **Relay:** n0 relay by default, direct hole-punch for LAN peers
 

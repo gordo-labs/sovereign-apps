@@ -7,8 +7,9 @@ system. Its public source is [gordo-labs/iroh-react-native-bridge](https://githu
 
 - The public npm package is still `@gordo-labs/react-native-iroh@0.2.0`.
 - The checked-in mobile host uses the bridge's public Git submodule pinned to
-  source commit `3d9ec4055497e04e7e66e783cff7600721e479c6` (`0.3.0`). This avoids
-  pretending the registry's 0.2.0 package contains the newer native API.
+  source commit `d95958adba965a1e3cc6e392e620b43c9fbc8fa4` (`0.3.0` plus
+  the update to Iroh 1.7). This avoids pretending the registry's 0.2.0 package
+  contains the newer native API.
 - The mobile example uses its endpoint, outbound dial, session and framed-stream
   APIs; the Electron app accepts the peer session and exchanges pairing messages
   on that stream.
@@ -18,6 +19,39 @@ system. Its public source is [gordo-labs/iroh-react-native-bridge](https://githu
   the Iroh-authenticated mobile node identity and consumes the reference once.
 - The mobile camera and deep-link routes share the same QR parser. Manual JSON
   entry is a testing fallback only.
+
+## Wire contract between the two native libraries
+
+The hosts use different Iroh libraries, so these points must match. The test
+`test/e2e/real-transport.test.mjs` checks them over real QUIC.
+
+| Topic | Rule |
+| --- | --- |
+| QUIC ALPN | `iroh-http/2-duplex` on both sides. The desktop module accepts no other. |
+| Application protocol | `sovereign-apps/1`, exchanged in a hello on the control stream. |
+| Streams | The phone opens them. The desktop reads the first bytes to tell the control stream from a forwarded one. |
+| Framing | One 4-byte length prefix. The bridge adds and strips it, so the mobile adapter sends the hello without one. |
+| Node IDs | z-base-32. The desktop module prints RFC 4648 base32, which its adapter converts. |
+
+## Staying connected
+
+- The desktop accept loop survives failed handshakes. `SupervisedIrohNode` checks
+  that the endpoint is reachable through its relay and replaces it, with the same
+  identity, when it is not.
+- A QR is published once the relay address is known (up to 10 s), and renewed
+  before it expires or when the addresses change. VPN, container and
+  virtual-machine addresses are left out unless the host asks for them.
+- `SovereignPeerClient` reconnects with a growing delay and stops after a bounded
+  number of attempts, because the bridge blocks the JavaScript thread while it
+  dials. The host calls `reconnect()` when the app becomes active.
+- A returning phone sends `sovereign.peer.hello`; the desktop accepts it only
+  while it holds an active grant for that node ID.
+- The TCP forwarder is reported as ready only after the app's own probe answers,
+  and keeps its local port across reconnects.
+
+Two limits remain: desktop grants live in memory, and the bridge creates a new
+identity each time its endpoint starts. After either app restarts, the phone has
+to pair again.
 
 ## Bridge 0.3 source capabilities and runtime availability
 
@@ -30,9 +64,10 @@ target selection, lifecycle, preamble checking and loopback forwarding.
 
 The 0.3 source is present, but its platform binary artifacts are generated
 locally and are not tracked in the bridge submodule. Run the host's
-`bridge:install` and platform build script before CocoaPods/Gradle. This machine
-does not currently have Rustup cross-compilation targets installed, so the
-native archive and `/health` flow could not be built or tested here. The npm
+`bridge:install` and platform build script before CocoaPods/Gradle. The
+bridge's Rust code has been exercised on macOS against the desktop endpoint
+(pairing, `/health` through the forwarder, reconnect; directly and through a
+relay), and it compiles for iOS and Android arm64. That is not a test on a phone. The npm
 0.2.0 package also fails iOS linking due to missing UniFFI symbols; do not use
 it as a fallback. Physical iOS/Android verification remains required. Keep
 `dialDiagnostics()` diagnostic-only; it must not gate pairing.

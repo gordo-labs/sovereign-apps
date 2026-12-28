@@ -1,5 +1,22 @@
 # Sovereign Apps — Status
 
+## 2026-12-28 — Desktop and mobile transports interoperate
+
+- Fixed the reasons why the two hosts could not connect to each other: different
+  QUIC ALPNs, both sides waiting on their own stream, a double length prefix on
+  the hello, and node IDs written in two base32 alphabets.
+- Added recovery: an accept loop that survives failed handshakes, relay health
+  checks with endpoint restart, a 5-minute idle timeout, QR renewal, filtering of
+  VPN and container addresses, mobile reconnect and a probed TCP forwarder.
+- Updated Iroh: desktop `@momics/iroh-http-node` 0.8.0 (Iroh 1.5) and mobile bridge
+  on Iroh 1.7. The two versions were tested together.
+- Evidence: `pnpm test:e2e` runs the desktop node and the mobile adapter over real
+  QUIC with an emulated native bridge. The bridge's Rust code was also run on macOS
+  against the desktop, directly and relay only.
+- Still open: physical iOS/Android verification, and grants and mobile identity
+  that survive a restart. See
+  [bridge integration](docs/architecture/BRIDGE-INTEGRATION.md#staying-connected).
+
 ## 2026-10-16 — Public pre-alpha component template
 
 The repository contains reusable protocol, transport, pairing and optional
@@ -21,7 +38,7 @@ contract tests but has not been verified on physical iOS/Android hosts.
 - `apps/mobile` is a checked-in React Native 0.81.6 iOS/Android host with
   camera permissions and the `sovereign://pair` scheme. It imports the common
   pairing UI and autolinks the native bridge.
-- The host pins public bridge source at commit `3d9ec405` (0.3.0) because npm
+- The host pins public bridge source at commit `d95958ad` (0.3.0 + Iroh 1.7) because npm
   still serves 0.2.0. Rustup targets are required to generate platform
   artifacts; generated binaries are not committed in the submodule.
 - The mobile adapter uses typed endpoint targets, combines direct and relay
@@ -33,8 +50,7 @@ contract tests but has not been verified on physical iOS/Android hosts.
 - The neutral TCP-forwarder preamble and Electron extra-stream adapter are
   implemented and contract-tested. Electron exposes a loopback-only `/health`
   service only after the one-use grant succeeds.
-- Native end-to-end is not verified: Rustup iOS/Android targets are missing
-  here, and the registry's 0.2.0 iOS package fails linking with missing UniFFI
+- Native end-to-end is not verified on devices, and the registry's 0.2.0 iOS package fails linking with missing UniFFI
   symbols. The HTTP tunnel cannot be claimed runnable until bridge 0.3 artifacts
   build and link.
 - The bridge is mobile outbound-only; the desktop is the responder. The QUIC
@@ -70,8 +86,7 @@ contract tests but has not been verified on physical iOS/Android hosts.
 - An accurate clean-clone guide and freshly run release gates.
 - Native BLE, platform mDNS permissions and device/network measurements remain
   unimplemented; Bluetooth data transport is explicitly a no-go (bootstrap only).
-- The opt-in real two-node Iroh test is skipped unless native/runtime fixtures
-  are supplied. No stable tag or npm publish is being made.
+- No stable tag or npm publish is being made.
 
 ### Current recommendation
 

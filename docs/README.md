@@ -71,6 +71,7 @@ native or real-device functionality.
 
 ### Contributing and project history
 
+- [Sovereign apps index](./APPS.md) — apps that follow this model.
 - [V1 roadmap and atomic PR tasks](./planning/ROADMAP.md)
 - [Historical baseline audit](./history/AUDIT-2026-08-06.md)
 - [Documentation map](../DOCS-MAP.md) — compact route for returning

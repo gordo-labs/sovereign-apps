@@ -62,6 +62,8 @@ new to the repository, this is the recommended path:
 4. [Check the current limitations](STATUS.md) before relying on a capability.
 5. [Browse the roadmap](docs/planning/ROADMAP.md) to understand the steps
    toward V1 and how to contribute a focused change.
+6. [See the sovereign apps index](docs/APPS.md) for apps that follow this model,
+   and add yours.
 
 ## Project state
 

@@ -27,7 +27,7 @@ skipped job is not a passing result.
 ## Pinned toolchain
 
 - Node `22.12.x` and pnpm `9.15.9` (root `package.json`, `.nvmrc`).
-- Electron native dependency `@momics/iroh-http-node` `0.6.1`; do not let an
+- Electron native dependency `@momics/iroh-http-node` `0.8.0`; do not let an
   optional-platform install silently change the lockfile.
 - iOS: Xcode version and macOS image are declared by the self-hosted runner;
   pin Ruby/Bundler and CocoaPods in `apps/mobile/Gemfile.lock` as part of the V1
